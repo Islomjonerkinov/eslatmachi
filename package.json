@@ -6,12 +6,14 @@
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
-    "dev": "node --watch server/server.js"
+    "dev": "node --watch server/server.js",
+    "bot": "node bot/bot.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "web-push": "^3.6.7"
   }
 }

@@ -1,4 +1,6 @@
 node_modules/
 server/data/
+bot/data/
+.vercel/
 *.log
 .DS_Store
