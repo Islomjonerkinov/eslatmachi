@@ -4,6 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const webPush = require("web-push");
+const { handleMiniAppApi } = require("./miniapp");
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIRECTORY = path.resolve(__dirname, "..", "web");
@@ -221,7 +222,9 @@ function serveStatic(request, response, pathname) {
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, "http://localhost");
-    if (url.pathname.startsWith("/api/"))
+    if (url.pathname.startsWith("/api/miniapp/"))
+      await handleMiniAppApi(request, response, url.pathname, { sendJson, readJson });
+    else if (url.pathname.startsWith("/api/"))
       await handleApi(request, response, url.pathname);
     else if (["GET", "HEAD"].includes(request.method))
       serveStatic(request, response, url.pathname);

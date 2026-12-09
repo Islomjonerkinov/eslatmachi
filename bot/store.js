@@ -15,7 +15,16 @@ class BotStore {
     }
   }
 
+  reload() {
+    if (!fs.existsSync(this.filePath))
+      return;
+    const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8"));
+    if (parsed && parsed.users)
+      this.state = parsed;
+  }
+
   getUser(chatId) {
+    this.reload();
     const key = String(chatId);
     if (!this.state.users[key]) {
       this.state.users[key] = {
@@ -30,7 +39,7 @@ class BotStore {
 
   save() {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    const temporary = this.filePath + ".tmp";
+    const temporary = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(temporary, JSON.stringify(this.state, null, 2), { mode: 0o600 });
     fs.renameSync(temporary, this.filePath);
   }

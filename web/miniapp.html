@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Eslatmachi Telegram Mini App">
+  <title>Eslatmachi Mini App</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="miniapp.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="miniapp.js" defer></script>
+</head>
+<body>
+  <header class="mini-header">
+    <div class="mini-header-content">
+      <img class="app-logo" src="icons/icon-192.png" alt="" width="54" height="54">
+      <div class="header-copy">
+        <h1 data-i18n="appTitle">Eslatmachi</h1>
+        <p data-i18n="subtitle">Bot va Mini App — umumiy eslatmalar</p>
+      </div>
+    </div>
+    <div class="mini-status-row">
+      <span id="syncStatus" data-i18n="loading">Yuklanmoqda…</span>
+      <span id="planSource"></span>
+    </div>
+  </header>
+
+  <main class="mini-main">
+    <section class="connection-error" id="connectionError" hidden>
+      <p id="connectionErrorText"></p>
+      <button class="button button-secondary" id="retryButton" type="button" data-i18n="retry">Qayta urinish</button>
+    </section>
+
+    <section class="mini-panel">
+      <h2 data-i18n="addTitle">Yangi eslatma</h2>
+      <form id="reminderForm" novalidate>
+        <label class="field">
+          <span data-i18n="titleLabel">Ish nomi</span>
+          <input id="titleInput" type="text" maxlength="200" autocomplete="off" required>
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span data-i18n="dateLabel">Sana</span>
+            <input id="dateInput" type="date" required>
+          </label>
+          <label class="field">
+            <span data-i18n="timeLabel">Vaqt</span>
+            <input id="timeInput" type="time" required>
+          </label>
+        </div>
+        <label class="field">
+          <span data-i18n="repeatLabel">Takrorlash</span>
+          <select id="repeatInput">
+            <option value="none" data-i18n="once">Bir marta</option>
+            <option value="daily" data-i18n="daily">Har kuni</option>
+            <option value="weekly" data-i18n="weekly">Har hafta</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="notesLabel">Izoh (ixtiyoriy)</span>
+          <textarea id="notesInput" rows="3" maxlength="500"></textarea>
+        </label>
+        <p class="form-error" id="formError" role="alert" hidden></p>
+        <button class="button button-primary submit-button" id="saveReminder" type="submit" data-i18n="save">Eslatma va reja yaratish</button>
+      </form>
+    </section>
+
+    <div class="list-heading">
+      <div>
+        <h2 data-i18n="remindersTitle">Eslatmalar</h2>
+        <span id="activeCount"></span>
+      </div>
+    </div>
+
+    <div class="filters mini-filters" role="tablist">
+      <button class="filter-button active" type="button" role="tab" data-filter="active" data-i18n="active">Faol</button>
+      <button class="filter-button" type="button" role="tab" data-filter="completed" data-i18n="completed">Bajarilgan</button>
+    </div>
+
+    <section class="reminder-list" id="reminderList" aria-live="polite"></section>
+    <section class="empty-state mini-empty" id="emptyState" hidden>
+      <h2 id="emptyTitle" data-i18n="empty">Hozircha eslatma yo‘q</h2>
+      <p data-i18n="emptyHint">Yuqoridagi forma yoki Telegram bot orqali eslatma qo‘shing.</p>
+    </section>
+  </main>
+
+  <template id="reminderTemplate">
+    <article class="reminder-card">
+      <div class="reminder-topline">
+        <span class="status-badge"></span>
+        <span class="repeat-label"></span>
+      </div>
+      <h3 class="reminder-title"></h3>
+      <p class="reminder-notes"></p>
+      <time class="reminder-time"></time>
+      <details class="reminder-plan">
+        <summary data-i18n="plan">Reja</summary>
+        <p></p>
+      </details>
+      <div class="reminder-actions">
+        <button class="small-button complete-action" type="button" data-action="complete" data-i18n="done">Bajarildi</button>
+        <button class="small-button snooze-action" type="button" data-action="snooze" data-i18n="snooze">10 daqiqa kechiktirish</button>
+        <button class="small-button delete-action" type="button" data-action="delete" data-i18n="delete">O‘chirish</button>
+      </div>
+    </article>
+  </template>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

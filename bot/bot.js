@@ -5,6 +5,7 @@ const { TelegramClient } = require("./telegram");
 const { BotStore } = require("./store");
 const { VoiceService } = require("./voice");
 const { GoogleVoiceService } = require("./google-voice");
+const { Planner } = require("./planner");
 
 const botLanguage = process.env.BOT_LANGUAGE === "en" ? "en" : "uz";
 const { ReminderBot } = require(botLanguage === "en" ? "./reminder-bot-en" : "./reminder-bot");
@@ -23,7 +24,9 @@ const googleApiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 const voice = googleApiKey
   ? new GoogleVoiceService(googleApiKey)
   : new VoiceService(process.env.OPENAI_API_KEY);
-const bot = new ReminderBot(client, store, voice);
+const planner = new Planner(googleApiKey);
+const miniAppUrl = process.env.MINI_APP_URL || "";
+const bot = new ReminderBot(client, store, voice, planner, miniAppUrl);
 let stopped = false;
 let offset = 0;
 
@@ -34,6 +37,7 @@ const commands = botLanguage === "en" ? [
   { command: "completed", description: "Show completed reminders" },
   { command: "settings", description: "Time zone and voice settings" },
   { command: "cancel", description: "Cancel the current action" },
+  { command: "app", description: "Open the Mini App" },
   { command: "help", description: "Show instructions" }
 ] : [
   { command: "add", description: "Eslatma qo‘shish" },
@@ -42,6 +46,7 @@ const commands = botLanguage === "en" ? [
   { command: "completed", description: "Bajarilgan eslatmalarni ko‘rsatish" },
   { command: "settings", description: "Vaqt zonasi va ovoz sozlamalari" },
   { command: "cancel", description: "Joriy amalni bekor qilish" },
+  { command: "app", description: "Mini App’ni ochish" },
   { command: "help", description: "Foydalanish bo‘yicha yordam" }
 ];
 
@@ -49,7 +54,16 @@ async function main() {
   await client.deleteWebhook();
   const me = await client.getMe();
   await client.call("setMyCommands", { commands });
-  console.log(`Telegram bot @${me.username} is running in ${botLanguage}. Voice features: ${voice.enabled ? "enabled" : "not configured"}.`);
+  if (/^https:\/\//.test(miniAppUrl)) {
+    await client.call("setChatMenuButton", {
+      menu_button: {
+        type: "web_app",
+        text: "Mini App",
+        web_app: { url: miniAppUrl }
+      }
+    });
+  }
+  console.log(`Telegram bot @${me.username} is running in ${botLanguage}. Voice features: ${voice.enabled ? "enabled" : "not configured"}. Plans: ${planner.enabled ? "Google Gemini + fallback" : "local fallback"}.`);
   setInterval(() => {
     bot.runScheduler().catch((error) => console.error("Reminder scheduler failed:", error.message));
   }, 1000).unref();

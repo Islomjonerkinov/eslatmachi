@@ -12,10 +12,12 @@ const {
 const { isValidTimeZone, parseDateTime, tomorrowAt, formatDateTime } = require("./time-en");
 
 class ReminderBot {
-  constructor(client, store, voice) {
+  constructor(client, store, voice, planner, miniAppUrl) {
     this.client = client;
     this.store = store;
     this.voice = voice;
+    this.planner = planner;
+    this.miniAppUrl = miniAppUrl || "";
     this.schedulerRunning = false;
     this.mainKeyboard = {
       keyboard: [
@@ -26,6 +28,8 @@ class ReminderBot {
       resize_keyboard: true,
       is_persistent: true
     };
+    if (/^https:\/\//.test(this.miniAppUrl))
+      this.mainKeyboard.keyboard.splice(1, 0, [{ text: "Mini App", web_app: { url: this.miniAppUrl } }]);
   }
 
   async handleUpdate(update) {
@@ -55,9 +59,13 @@ class ReminderBot {
         { reply_markup: this.mainKeyboard });
       return;
     }
+    if (text.startsWith("/app")) {
+      await this.openMiniApp(chatId);
+      return;
+    }
     if (text.startsWith("/help") || text === "Help") {
       await this.client.sendMessage(chatId,
-        "How to use Eslatmachi:\n\n1. Tap “Add reminder”.\n2. Type a task or send a voice message.\n3. Choose the date and time.\n4. Choose once, daily, or weekly.\n5. Add an optional note.\n\nFor multiple reminders, tap “Bulk add” and send one reminder per line in this format:\nTask | YYYY-MM-DD HH:mm | once/daily/weekly | optional note\n\nCommands:\n/add — add a reminder\n/bulk — add multiple reminders\n/list — active reminders\n/completed — completed reminders\n/settings — time zone and voice settings\n/cancel — cancel the current action\n\nVoice messages are transcribed using the configured speech service. Voice replies require the same optional service.",
+        "How to use Eslatmachi:\n\n1. Tap “Add reminder”.\n2. Type a task or send a voice message.\n3. Choose the date and time.\n4. Choose once, daily, or weekly.\n5. Add an optional note.\n\nFor multiple reminders, tap “Bulk add” and send one reminder per line in this format:\nTask | YYYY-MM-DD HH:mm | once/daily/weekly | optional note\n\nCommands:\n/add — add a reminder\n/bulk — add multiple reminders\n/list — active reminders\n/completed — completed reminders\n/settings — time zone and voice settings\n/cancel — cancel the current action\n/app — open the Mini App\n\nEvery new reminder includes an automatically generated action plan.\n\nVoice messages are transcribed using the configured speech service. Voice replies require the same optional service.",
         { reply_markup: this.mainKeyboard });
       return;
     }
@@ -118,6 +126,16 @@ class ReminderBot {
       { reply_markup: this.mainKeyboard });
   }
 
+  async openMiniApp(chatId) {
+    if (!/^https:\/\//.test(this.miniAppUrl)) {
+      await this.client.sendMessage(chatId, "The Mini App is not configured yet. An HTTPS Mini App URL is required.");
+      return;
+    }
+    await this.client.sendMessage(chatId, "Manage your reminders and plans in the Mini App:", {
+      reply_markup: { inline_keyboard: [[{ text: "Open Mini App", web_app: { url: this.miniAppUrl } }]] }
+    });
+  }
+
   async startBulk(chatId, user) {
     user.pendingAction = "bulk";
     user.draft = null;
@@ -173,6 +191,10 @@ class ReminderBot {
     }
 
     const created = parsed.map((fields) => createReminder(fields));
+    if (this.planner) {
+      for (const reminder of created)
+        reminder.plan = await this.planner.createPlan(reminder, "en");
+    }
     user.reminders.push(...created);
     user.pendingAction = null;
     this.store.save();
@@ -294,6 +316,8 @@ class ReminderBot {
       reminder = createReminder(draft);
       user.reminders.push(reminder);
     }
+    if (this.planner)
+      reminder.plan = await this.planner.createPlan(reminder, "en");
     user.draft = null;
     this.store.save();
     await this.client.sendMessage(chatId, `Reminder saved.\n\n${reminderText(reminder, user.timeZone)}`, {
@@ -571,6 +595,7 @@ class ReminderBot {
       return;
     this.schedulerRunning = true;
     try {
+      this.store.reload();
       const now = Date.now();
       for (const [chatId, user] of Object.entries(this.store.state.users)) {
         for (const reminder of user.reminders) {

@@ -1,0 +1,142 @@
+body {
+  background: var(--background);
+}
+
+body.telegram-dark {
+  --accent: #5eead4;
+  --accent-dark: #99f6e4;
+  --accent-soft: #173b3a;
+  --ink: #eef5f6;
+  --muted: #a8b6bd;
+  --line: #30434a;
+  --surface: #17272d;
+  --background: #0e1b20;
+  --danger: #fda4a4;
+  --danger-soft: #412526;
+}
+
+.mini-header {
+  padding: calc(20px + env(safe-area-inset-top)) 20px 48px;
+  color: white;
+  background: linear-gradient(140deg, #159284 0%, #0f766e 52%, #0a4f5b 100%);
+  border-radius: 0 0 26px 26px;
+}
+
+.mini-header-content,
+.mini-status-row,
+.mini-main {
+  width: 100%;
+  max-width: 720px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.mini-header-content {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.mini-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 15px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+}
+
+.mini-main {
+  position: relative;
+  z-index: 1;
+  margin-top: -28px;
+  padding: 0 16px calc(30px + env(safe-area-inset-bottom));
+}
+
+.mini-panel,
+.connection-error {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(30, 55, 68, 0.06);
+}
+
+.mini-panel h2 {
+  margin: 0 0 18px;
+  font-size: 21px;
+}
+
+.connection-error {
+  margin-bottom: 14px;
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.connection-error p {
+  margin: 0 0 12px;
+}
+
+.mini-filters {
+  grid-template-columns: 1fr 1fr;
+}
+
+.mini-empty {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.reminder-plan {
+  margin-top: 13px;
+  padding: 11px 13px;
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-radius: 12px;
+}
+
+.reminder-plan summary {
+  color: var(--accent-dark);
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.reminder-plan p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.snooze-action:disabled {
+  display: none;
+}
+
+.telegram-dark .field > span {
+  color: var(--muted);
+}
+
+.telegram-dark .field input,
+.telegram-dark .field select,
+.telegram-dark .field textarea {
+  color: var(--ink);
+  background: #102127;
+  border-color: var(--line);
+}
+
+.toast {
+  bottom: calc(22px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 480px) {
+  .mini-main {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .mini-panel {
+    padding: 17px;
+  }
+}

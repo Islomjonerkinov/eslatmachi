@@ -12,10 +12,12 @@ const {
 const { isValidTimeZone, parseDateTime, tomorrowAt, formatDateTime } = require("./time");
 
 class ReminderBot {
-  constructor(client, store, voice) {
+  constructor(client, store, voice, planner, miniAppUrl) {
     this.client = client;
     this.store = store;
     this.voice = voice;
+    this.planner = planner;
+    this.miniAppUrl = miniAppUrl || "";
     this.schedulerRunning = false;
     this.mainKeyboard = {
       keyboard: [
@@ -26,6 +28,8 @@ class ReminderBot {
       resize_keyboard: true,
       is_persistent: true
     };
+    if (/^https:\/\//.test(this.miniAppUrl))
+      this.mainKeyboard.keyboard.splice(1, 0, [{ text: "Mini App", web_app: { url: this.miniAppUrl } }]);
   }
 
   async handleUpdate(update) {
@@ -55,9 +59,13 @@ class ReminderBot {
         { reply_markup: this.mainKeyboard });
       return;
     }
+    if (text.startsWith("/app")) {
+      await this.openMiniApp(chatId);
+      return;
+    }
     if (text.startsWith("/help") || text === "Yordam" || text === "Help") {
       await this.client.sendMessage(chatId,
-        "Eslatmachi’dan foydalanish:\n\n1. “Eslatma qo‘shish” tugmasini bosing.\n2. Ish nomini yozing yoki ovozli xabar yuboring.\n3. Sana va vaqtni tanlang.\n4. Bir marta, har kuni yoki har hafta takrorlashni tanlang.\n5. Xohlasangiz, izoh qo‘shing.\n\nBir nechta eslatma uchun “Ko‘p qo‘shish” tugmasini bosing va har qatorga bittadan yozing:\nIsh | YYYY-MM-DD HH:mm | bir marta/har kuni/har hafta | izoh\n\nBuyruqlar:\n/add — eslatma qo‘shish\n/bulk — bir nechta eslatma qo‘shish\n/list — faol eslatmalar\n/completed — bajarilgan eslatmalar\n/settings — vaqt zonasi va ovoz sozlamalari\n/cancel — joriy amalni bekor qilish\n\nOvozli xabarlar sozlangan ovoz xizmati orqali matnga yoziladi. Ovozli javoblar ham shu xizmatdan foydalanadi.",
+        "Eslatmachi’dan foydalanish:\n\n1. “Eslatma qo‘shish” tugmasini bosing.\n2. Ish nomini yozing yoki ovozli xabar yuboring.\n3. Sana va vaqtni tanlang.\n4. Bir marta, har kuni yoki har hafta takrorlashni tanlang.\n5. Xohlasangiz, izoh qo‘shing.\n\nBir nechta eslatma uchun “Ko‘p qo‘shish” tugmasini bosing va har qatorga bittadan yozing:\nIsh | YYYY-MM-DD HH:mm | bir marta/har kuni/har hafta | izoh\n\nBuyruqlar:\n/add — eslatma qo‘shish\n/bulk — bir nechta eslatma qo‘shish\n/list — faol eslatmalar\n/completed — bajarilgan eslatmalar\n/settings — vaqt zonasi va ovoz sozlamalari\n/cancel — joriy amalni bekor qilish\n/app — Mini App’ni ochish\n\nHar bir yangi eslatmaga avtomatik amaliy reja tuziladi.\n\nOvozli xabarlar sozlangan ovoz xizmati orqali matnga yoziladi. Ovozli javoblar ham shu xizmatdan foydalanadi.",
         { reply_markup: this.mainKeyboard });
       return;
     }
@@ -116,6 +124,16 @@ class ReminderBot {
     await this.client.sendMessage(chatId,
       "Buni tushunmadim. Quyidagi tugmalardan foydalaning yoki /help yuboring.",
       { reply_markup: this.mainKeyboard });
+  }
+
+  async openMiniApp(chatId) {
+    if (!/^https:\/\//.test(this.miniAppUrl)) {
+      await this.client.sendMessage(chatId, "Mini App hali sozlanmagan. Server uchun HTTPS Mini App manzili kerak.");
+      return;
+    }
+    await this.client.sendMessage(chatId, "Eslatmalar va rejalarni Mini App orqali boshqaring:", {
+      reply_markup: { inline_keyboard: [[{ text: "Mini App’ni ochish", web_app: { url: this.miniAppUrl } }]] }
+    });
   }
 
   async startBulk(chatId, user) {
@@ -182,6 +200,10 @@ class ReminderBot {
     }
 
     const created = parsed.map((fields) => createReminder(fields));
+    if (this.planner) {
+      for (const reminder of created)
+        reminder.plan = await this.planner.createPlan(reminder, "uz");
+    }
     user.reminders.push(...created);
     user.pendingAction = null;
     this.store.save();
@@ -303,6 +325,8 @@ class ReminderBot {
       reminder = createReminder(draft);
       user.reminders.push(reminder);
     }
+    if (this.planner)
+      reminder.plan = await this.planner.createPlan(reminder, "uz");
     user.draft = null;
     this.store.save();
     await this.client.sendMessage(chatId, `Eslatma saqlandi.\n\n${reminderText(reminder, user.timeZone)}`, {
@@ -580,6 +604,7 @@ class ReminderBot {
       return;
     this.schedulerRunning = true;
     try {
+      this.store.reload();
       const now = Date.now();
       for (const [chatId, user] of Object.entries(this.store.state.users)) {
         for (const reminder of user.reminders) {

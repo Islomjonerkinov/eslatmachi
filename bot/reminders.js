@@ -83,6 +83,8 @@ function reminderText(reminder, timeZone) {
   ];
   if (reminder.notes)
     lines.push(`Izoh: ${reminder.notes}`);
+  if (reminder.plan)
+    lines.push(`Reja:\n${reminder.plan}`);
   return lines.join("\n");
 }
 

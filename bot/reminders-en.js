@@ -19,6 +19,8 @@ function reminderText(reminder, timeZone) {
   ];
   if (reminder.notes)
     lines.push(`Note: ${reminder.notes}`);
+  if (reminder.plan)
+    lines.push(`Plan:\n${reminder.plan}`);
   return lines.join("\n");
 }
 
