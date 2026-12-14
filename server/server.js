@@ -71,14 +71,14 @@ function sendJson(response, status, value) {
   response.end(body);
 }
 
-function readJson(request) {
+function readJson(request, maxBytes = 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     let tooLarge = false;
     const chunks = [];
     request.on("data", (chunk) => {
       size += chunk.length;
-      if (size > 1024 * 1024) {
+      if (size > maxBytes) {
         tooLarge = true;
         return;
       }

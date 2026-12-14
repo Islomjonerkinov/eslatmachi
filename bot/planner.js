@@ -35,7 +35,7 @@ class Planner {
     }
   }
 
-  async request(payload) {
+  async request(payload, timeoutMs = 20000) {
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`,
       {
@@ -45,7 +45,7 @@ class Planner {
           "Content-Type": "application/json"
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(timeoutMs)
       }
     );
     const result = await response.json();

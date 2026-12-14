@@ -10,6 +10,7 @@ const {
   effectiveTime
 } = require("../bot/reminders");
 const { Planner } = require("../bot/planner");
+const { extractReminders } = require("./smart-import");
 
 const DATA_DIRECTORY = process.env.BOT_DATA_DIR || path.join(__dirname, "..", "bot", "data");
 const DEFAULT_TIME_ZONE = process.env.DEFAULT_TIME_ZONE || "Asia/Tashkent";
@@ -68,7 +69,8 @@ function publicReminder(reminder) {
     completed: Boolean(reminder.completed),
     createdAt: reminder.createdAt || 0,
     updatedAt: reminder.updatedAt || 0,
-    plan: typeof reminder.plan === "string" ? reminder.plan : ""
+    plan: typeof reminder.plan === "string" ? reminder.plan : "",
+    source: reminder.source === "miniapp" ? "miniapp" : "bot"
   };
 }
 
@@ -94,11 +96,43 @@ async function handleMiniAppApi(request, response, pathname, helpers) {
     const user = storeFor(auth.language).getUser(auth.user.id);
     const reminders = user.reminders.map(publicReminder).sort((left, right) => effectiveTime(left) - effectiveTime(right));
     sendJson(response, 200, {
-      language: auth.language,
+      language: "en",
       timeZone: user.timeZone,
       planSource: planner.enabled ? "gemini" : "local",
+      smartImport: planner.enabled,
       reminders
     });
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/miniapp/import") {
+    const body = await readJson(request, 20 * 1024 * 1024);
+    const timeZone = storeFor(auth.language).getUser(auth.user.id).timeZone;
+    let extracted;
+    try {
+      extracted = await extractReminders(body, timeZone, planner);
+    } catch (error) {
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not import reminders" });
+      return;
+    }
+    const created = [];
+    for (const fields of extracted) {
+      const reminder = createReminder(fields);
+      reminder.plan = fields.plan || await planner.createPlan(reminder, "en");
+      reminder.source = "miniapp";
+      created.push(reminder);
+    }
+    const store = storeFor(auth.language);
+    const user = store.getUser(auth.user.id);
+    if (user.reminders.length + created.length > 500) {
+      sendJson(response, 400, { error: "Reminder limit reached" });
+      return;
+    }
+    user.reminders.push(...created);
+    user.draft = null;
+    user.pendingAction = null;
+    store.save();
+    sendJson(response, 201, { reminders: created.map(publicReminder) });
     return;
   }
 
@@ -109,7 +143,8 @@ async function handleMiniAppApi(request, response, pathname, helpers) {
       return;
     }
     const reminder = createReminder(fields);
-    reminder.plan = await planner.createPlan(reminder, auth.language);
+    reminder.plan = await planner.createPlan(reminder, "en");
+    reminder.source = "miniapp";
     const store = storeFor(auth.language);
     const user = store.getUser(auth.user.id);
     if (user.reminders.length >= 500) {

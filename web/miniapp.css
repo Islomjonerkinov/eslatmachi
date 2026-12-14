@@ -26,7 +26,7 @@ body.telegram-dark {
 .mini-status-row,
 .mini-main {
   width: 100%;
-  max-width: 720px;
+  max-width: 760px;
   margin-right: auto;
   margin-left: auto;
 }
@@ -63,9 +63,60 @@ body.telegram-dark {
   box-shadow: 0 8px 24px rgba(30, 55, 68, 0.06);
 }
 
+.mini-panel + .mini-panel {
+  margin-top: 14px;
+}
+
 .mini-panel h2 {
-  margin: 0 0 18px;
+  margin: 0 0 10px;
   font-size: 21px;
+}
+
+.panel-description,
+.format-hint,
+.media-status,
+.calendar-heading p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panel-description {
+  margin: 0 0 17px;
+}
+
+.smart-input {
+  min-height: 140px !important;
+}
+
+.media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.media-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.media-button.recording {
+  color: white;
+  background: var(--danger);
+}
+
+.media-status {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.format-hint {
+  margin: 12px 0 16px;
+  padding: 10px 12px;
+  background: var(--background);
+  border-radius: 10px;
+  line-height: 1.5;
 }
 
 .connection-error {
@@ -76,6 +127,111 @@ body.telegram-dark {
 
 .connection-error p {
   margin: 0 0 12px;
+}
+
+.calendar-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.calendar-heading h2 {
+  margin-bottom: 3px;
+}
+
+.calendar-heading p {
+  margin: 0;
+}
+
+.calendar-nav {
+  display: flex;
+  gap: 5px;
+}
+
+.calendar-nav .small-button {
+  min-width: 38px;
+  padding-right: 9px;
+  padding-left: 9px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendar-day {
+  min-width: 0;
+  min-height: 88px;
+  padding: 8px 3px;
+  color: var(--ink);
+  background: var(--background);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.calendar-day.today {
+  border-color: var(--accent);
+}
+
+.calendar-day.selected {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.calendar-day .weekday,
+.calendar-day .day-number,
+.calendar-day .reminder-count {
+  display: block;
+}
+
+.calendar-day .weekday {
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.calendar-day .day-number {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.calendar-day .reminder-count {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.calendar-day.selected .reminder-count {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.all-dates-button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.single-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.single-panel > summary {
+  padding: 18px 20px;
+  color: var(--accent-dark);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.single-panel > form {
+  padding: 0 20px 20px;
 }
 
 .mini-filters {
@@ -126,8 +282,41 @@ body.telegram-dark {
   border-color: var(--line);
 }
 
+.telegram-dark .calendar-day.selected {
+  color: #0e1b20;
+}
+
+.telegram-dark .calendar-day.selected .reminder-count {
+  color: #173b3a;
+}
+
 .toast {
   bottom: calc(22px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 560px) {
+  .calendar-heading {
+    display: block;
+  }
+
+  .calendar-nav {
+    margin-top: 10px;
+  }
+
+  .calendar-grid {
+    gap: 3px;
+  }
+
+  .calendar-day {
+    min-height: 78px;
+    padding-right: 1px;
+    padding-left: 1px;
+    border-radius: 9px;
+  }
+
+  .calendar-day .day-number {
+    font-size: 18px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -138,5 +327,9 @@ body.telegram-dark {
 
   .mini-panel {
     padding: 17px;
+  }
+
+  .single-panel {
+    padding: 0;
   }
 }
