@@ -60,10 +60,11 @@
     const headers = { "X-Telegram-Init-Data": initData, ...(options.headers || {}) };
     if (options.body)
       headers["Content-Type"] = "application/json";
-    const response = await fetch("api" + pathname, { ...options, headers });
+    const url = new URL("/api" + pathname, window.location.origin);
+    const response = await fetch(url.toString(), { ...options, headers });
     const result = await response.json().catch(() => ({}));
     if (!response.ok)
-      throw new Error(result.error || `Request failed (${response.status})`);
+      throw new Error(`${result.error || "Request failed"} (${response.status}: ${url.pathname})`);
     return result;
   }
 
