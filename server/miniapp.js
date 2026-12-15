@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const os = require("node:os");
 const path = require("node:path");
 const { BotStore } = require("../bot/store");
 const {
@@ -12,7 +13,9 @@ const {
 const { Planner } = require("../bot/planner");
 const { extractReminders } = require("./smart-import");
 
-const DATA_DIRECTORY = process.env.BOT_DATA_DIR || path.join(__dirname, "..", "bot", "data");
+const DATA_DIRECTORY = process.env.BOT_DATA_DIR || (process.env.VERCEL
+  ? path.join(os.tmpdir(), "eslatmachi-miniapp")
+  : path.join(__dirname, "..", "bot", "data"));
 const DEFAULT_TIME_ZONE = process.env.DEFAULT_TIME_ZONE || "Asia/Tashkent";
 const planner = new Planner(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
 
