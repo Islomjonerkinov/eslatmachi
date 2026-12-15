@@ -8,9 +8,9 @@
   <title>Eslatmachi Mini App</title>
   <link rel="icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="miniapp.css?v=6">
+  <link rel="stylesheet" href="miniapp.css?v=7">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="miniapp.js?v=6" defer></script>
+  <script src="miniapp.js?v=7" defer></script>
 </head>
 <body>
   <header class="mini-header">
@@ -46,6 +46,10 @@
         <button class="small-button media-button" id="recordButton" type="button">Record voice</button>
       </div>
       <p class="media-status" id="mediaStatus">No image or voice attached.</p>
+      <div class="voice-preview" id="voicePreview" hidden>
+        <audio id="voicePlayer" controls preload="metadata"></audio>
+        <button class="small-button" id="deleteVoiceButton" type="button">Delete recording</button>
+      </div>
       <p class="format-hint" id="smartHint">Use one reminder per line: Task | YYYY-MM-DD HH:mm | once/daily/weekly | optional note</p>
       <p class="form-error" id="smartError" role="alert" hidden></p>
       <button class="button button-primary submit-button" id="importButton" type="button">Create reminders</button>

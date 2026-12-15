@@ -15,6 +15,9 @@
     smartError: byId("smartError"),
     imageInput: byId("imageInput"),
     recordButton: byId("recordButton"),
+    voicePreview: byId("voicePreview"),
+    voicePlayer: byId("voicePlayer"),
+    deleteVoiceButton: byId("deleteVoiceButton"),
     mediaStatus: byId("mediaStatus"),
     importButton: byId("importButton"),
     calendarGrid: byId("calendarGrid"),
@@ -52,6 +55,7 @@
   let toastTimer = null;
   let imageFile = null;
   let voiceBlob = null;
+  let voiceUrl = null;
   let mediaRecorder = null;
   let audioChunks = [];
   let recordingTimer = null;
@@ -277,6 +281,25 @@
     ui.mediaStatus.textContent = parts.length ? parts.join(" • ") : "No image or voice attached.";
   }
 
+  function clearVoicePreview() {
+    ui.voicePlayer.pause();
+    if (voiceUrl)
+      URL.revokeObjectURL(voiceUrl);
+    voiceUrl = null;
+    ui.voicePlayer.removeAttribute("src");
+    ui.voicePlayer.load();
+    ui.voicePreview.hidden = true;
+  }
+
+  function showVoicePreview() {
+    clearVoicePreview();
+    if (!voiceBlob)
+      return;
+    voiceUrl = URL.createObjectURL(voiceBlob);
+    ui.voicePlayer.src = voiceUrl;
+    ui.voicePreview.hidden = false;
+  }
+
   function blobToPayload(blob) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -301,6 +324,7 @@
       const options = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? { mimeType: "audio/webm;codecs=opus" } : {};
       audioChunks = [];
       voiceBlob = null;
+      clearVoicePreview();
       mediaRecorder = new MediaRecorder(stream, options);
       mediaRecorder.addEventListener("dataavailable", (event) => {
         if (event.data.size)
@@ -309,6 +333,7 @@
       mediaRecorder.addEventListener("stop", () => {
         clearTimeout(recordingTimer);
         voiceBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        showVoicePreview();
         stream.getTracks().forEach((track) => track.stop());
         ui.recordButton.textContent = "Record voice";
         ui.recordButton.classList.remove("recording");
@@ -363,6 +388,7 @@
       ui.imageInput.value = "";
       imageFile = null;
       voiceBlob = null;
+      clearVoicePreview();
       updateMediaStatus();
       render();
       showToast(`${result.reminders.length} reminders created. Bot notifications are enabled.`);
@@ -378,6 +404,11 @@
 
   ui.imageInput.addEventListener("change", () => {
     imageFile = ui.imageInput.files && ui.imageInput.files[0] ? ui.imageInput.files[0] : null;
+    updateMediaStatus();
+  });
+  ui.deleteVoiceButton.addEventListener("click", () => {
+    voiceBlob = null;
+    clearVoicePreview();
     updateMediaStatus();
   });
   ui.recordButton.addEventListener("click", toggleRecording);
