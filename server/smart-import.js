@@ -1,6 +1,6 @@
 "use strict";
 
-const { parseDateTime } = require("../bot/time");
+const { parseDateTime, tomorrowAt } = require("../bot/time");
 
 function inputError(message, statusCode = 400) {
   const error = new Error(message);
@@ -49,7 +49,7 @@ async function extractWithGemini(text, media, timeZone, planner) {
     timeStyle: "short"
   }).format(new Date());
   const parts = [{
-    text: `Convert the user's text, image, and voice into calendar reminders. Understand English, Uzbek, and Russian; transcribe speech and read image text. Return only a JSON array with at most 30 items. Each item must have: title in English, date as YYYY-MM-DD, time as HH:mm in 24-hour format, repeat as none/daily/weekly, notes in English, and plan as exactly three short numbered English action lines. Use the user's time zone ${timeZone}. Current local date and time: ${now}. Resolve weekdays and relative dates against that time. Dates must be in the future. If a time is missing, use 09:00. Do not invent extra tasks.${text ? `\n\nUser text:\n${text}` : ""}`
+    text: `Convert the user's text, image, and voice into calendar reminders. Understand English, Uzbek, and Russian; transcribe speech and read image text. Return only a JSON array with at most 30 items. Each item must have: title in English, date as YYYY-MM-DD, time as HH:mm in 24-hour format, repeat as none/daily/weekly, notes in English, and plan as exactly three short numbered English action lines. Use the user's time zone ${timeZone}. Current local date and time: ${now}. Resolve weekdays and relative dates against that time. Dates must be in the future. If a date is missing, use tomorrow. If a time is missing, use 09:00. If the input contains any task or plan, return at least one reminder instead of an empty array. Do not invent unrelated tasks.${text ? `\n\nUser text:\n${text}` : ""}`
   }];
   for (const item of media) {
     parts.push({
@@ -69,39 +69,75 @@ async function extractWithGemini(text, media, timeZone, planner) {
   }, 90000);
   const content = result.candidates && result.candidates[0] && result.candidates[0].content;
   const responseText = (content && content.parts ? content.parts : []).filter((part) => typeof part.text === "string").map((part) => part.text).join("").trim();
+  if (!responseText)
+    return [];
   let parsed;
   try {
     parsed = JSON.parse(responseText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
   } catch {
-    throw inputError("Gemini returned an unreadable reminder list", 502);
+    return [];
   }
-  const items = Array.isArray(parsed) ? parsed : parsed.reminders;
-  if (!Array.isArray(items) || !items.length || items.length > 30)
-    throw inputError("No reminders were found in the input");
-  return items.map((item, index) => {
-    const title = typeof item.title === "string" ? item.title.trim().slice(0, 200) : "";
+  const items = Array.isArray(parsed)
+    ? parsed
+    : parsed && Array.isArray(parsed.reminders)
+      ? parsed.reminders
+      : parsed && typeof parsed === "object" ? [parsed] : [];
+  return items.slice(0, 30).filter((item) => item && typeof item === "object").map((item, index) => {
+    const title = (typeof item.title === "string" ? item.title.trim() : "") || text.split(/\r?\n/)[0].split("|")[0].trim().slice(0, 200) || `Plan ${index + 1}`;
     const notes = typeof item.notes === "string" ? item.notes.trim().slice(0, 500) : "";
-    const remindAt = parseDateTime(`${item.date || ""} ${item.time || ""}`, timeZone);
-    const repeat = ["none", "daily", "weekly"].includes(item.repeat) ? item.repeat : "none";
-    if (!title || !remindAt || remindAt <= Date.now())
-      throw inputError(`Reminder ${index + 1} does not have a valid title and future date`);
+    let remindAt = parseDateTime(`${item.date || ""} ${item.time || ""}`, timeZone);
+    if (!remindAt && (item.remindAt || item.datetime || item.dateTime)) {
+      const timestamp = Date.parse(item.remindAt || item.datetime || item.dateTime);
+      if (Number.isFinite(timestamp))
+        remindAt = timestamp;
+    }
+    if (!remindAt || remindAt <= Date.now())
+      remindAt = tomorrowAt(9, 0, timeZone, Date.now());
     return {
-      title,
+      title: title.slice(0, 200),
       notes,
       remindAt,
-      repeat,
+      repeat: ["none", "daily", "weekly"].includes(item.repeat) ? item.repeat : "none",
       plan: typeof item.plan === "string" ? item.plan.trim().slice(0, 1200) : ""
     };
   });
 }
 
+function fallbackReminder(text, media, timeZone) {
+  const firstLine = text.split(/\r?\n/)[0].split("|")[0].trim();
+  const mediaTitle = media.some((item) => item.mimeType.startsWith("audio/")) ? "Voice plan" : "Image plan";
+  return {
+    title: (firstLine || mediaTitle).slice(0, 200),
+    notes: text.slice(0, 500),
+    remindAt: tomorrowAt(9, 0, timeZone, Date.now()),
+    repeat: "none",
+    plan: ""
+  };
+}
+
 async function extractReminders(body, timeZone, planner) {
   const { text, media } = validateInput(body);
-  if (planner.enabled)
-    return extractWithGemini(text, media, timeZone, planner);
-  if (media.length)
-    throw inputError("A Gemini API key is required for image and voice import", 503);
-  return parseLocalText(text, timeZone);
+  if (planner.enabled) {
+    try {
+      const items = await extractWithGemini(text, media, timeZone, planner);
+      if (items.length)
+        return items;
+    } catch (error) {
+      console.error("Smart import failed:", error.message);
+      if (media.length)
+        throw inputError(`Gemini could not read the attachment: ${error.message}`, error.statusCode || 502);
+    }
+  }
+  if (media.length) {
+    if (!planner.enabled)
+      throw inputError("A Gemini API key is required for image and voice import", 503);
+    return [fallbackReminder(text, media, timeZone)];
+  }
+  try {
+    return parseLocalText(text, timeZone);
+  } catch {
+    return [fallbackReminder(text, [], timeZone)];
+  }
 }
 
 module.exports = { extractReminders, parseLocalText };
