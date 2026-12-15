@@ -60,7 +60,7 @@
     const headers = { "X-Telegram-Init-Data": initData, ...(options.headers || {}) };
     if (options.body)
       headers["Content-Type"] = "application/json";
-    const url = new URL("/api" + pathname, window.location.origin);
+    const url = new URL("/api/miniapp" + pathname, window.location.origin);
     const response = await fetch(url.toString(), { ...options, headers });
     const result = await response.json().catch(() => ({}));
     if (!response.ok)
