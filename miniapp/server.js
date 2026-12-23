@@ -4,7 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { handleMiniAppApi } = require("./lib/miniapp");
-const { handleWebhook, handleScheduler } = require("./lib/telegram-host");
+const { handleWebhook, handleScheduler, handleMigration } = require("./lib/telegram-host");
 const { enabled: databaseEnabled } = require("./lib/database");
 
 const PORT = Number(process.env.PORT || 8080);
@@ -104,6 +104,8 @@ const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
     if (url.pathname === "/api/health")
       sendJson(response, 200, { ok: true, miniApp: true, hostedBots: true, database: databaseEnabled });
+    else if (url.pathname === "/api/telegram/migrate")
+      await handleMigration(request, response, { readJson, sendJson });
     else if (url.pathname === "/api/telegram/scheduler")
       await handleScheduler(request, response, { sendJson });
     else if (url.pathname.startsWith("/api/telegram/")) {

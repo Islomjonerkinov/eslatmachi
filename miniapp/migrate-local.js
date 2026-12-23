@@ -2,41 +2,35 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { Client } = require("pg");
 
-const connectionString = process.env.MINIAPP_DATABASE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
-if (!connectionString) {
-  console.error("MINIAPP_DATABASE_URL is required.");
+const configuredUrl = process.env.PUBLIC_APP_URL || process.env.MINI_APP_URL || "";
+const baseUrl = configuredUrl ? new URL(configuredUrl).origin : "";
+const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+if (!baseUrl || !secret) {
+  console.error("PUBLIC_APP_URL (or MINI_APP_URL) and TELEGRAM_WEBHOOK_SECRET are required.");
   process.exit(1);
 }
 
 async function main() {
-  const client = new Client({
-    connectionString,
-    ssl: connectionString.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined
-  });
-  await client.connect();
-  try {
-    await client.query(`CREATE TABLE IF NOT EXISTS bot_states (
-      language TEXT PRIMARY KEY,
-      state JSONB NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )`);
-    for (const [language, fileName] of [["en", "reminders-en.json"], ["uz", "reminders.json"]]) {
-      const filePath = path.join(__dirname, "..", "bot", "data", fileName);
-      if (!fs.existsSync(filePath)) {
-        console.log(`Skipped ${language}: ${filePath} does not exist.`);
-        continue;
-      }
-      const state = JSON.parse(fs.readFileSync(filePath, "utf8"));
-      await client.query(`INSERT INTO bot_states (language, state, updated_at)
-        VALUES ($1, $2::jsonb, now())
-        ON CONFLICT (language) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
-      [language, JSON.stringify(state)]);
-      console.log(`Migrated ${language}: ${Object.keys(state.users || {}).length} users.`);
+  for (const [language, fileName] of [["en", "reminders-en.json"], ["uz", "reminders.json"]]) {
+    const filePath = path.join(__dirname, "..", "bot", "data", fileName);
+    if (!fs.existsSync(filePath)) {
+      console.log(`Skipped ${language}: ${filePath} does not exist.`);
+      continue;
     }
-  } finally {
-    await client.end();
+    const state = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const response = await fetch(`${baseUrl}/api/telegram/migrate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": secret
+      },
+      body: JSON.stringify({ language, state })
+    });
+    const result = await response.json();
+    if (!response.ok)
+      throw new Error(result.error || `Migration failed for ${language}`);
+    console.log(`Migrated ${language}: ${result.users} users.`);
   }
 }
 

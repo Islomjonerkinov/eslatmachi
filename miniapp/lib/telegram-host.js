@@ -83,4 +83,31 @@ async function handleScheduler(request, response, helpers) {
   sendJson(response, 200, { ok: Object.values(results).every((value) => value === "ok"), results });
 }
 
-module.exports = { handleWebhook, handleScheduler };
+async function handleMigration(request, response, helpers) {
+  const { readJson, sendJson } = helpers;
+  if (request.method !== "POST") {
+    sendJson(response, 405, { error: "Method not allowed" });
+    return;
+  }
+  const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!expectedSecret || request.headers["x-telegram-bot-api-secret-token"] !== expectedSecret) {
+    sendJson(response, 401, { error: "Invalid webhook secret" });
+    return;
+  }
+  try {
+    const { language, state } = await readJson(request);
+    if (!["en", "uz"].includes(language) || !state || typeof state.users !== "object") {
+      sendJson(response, 400, { error: "Invalid migration state" });
+      return;
+    }
+    await withStore(language, async (store) => {
+      store.state = state;
+    });
+    sendJson(response, 200, { ok: true, users: Object.keys(state.users).length });
+  } catch (error) {
+    console.error("Migration failed:", error.message);
+    sendJson(response, 500, { error: "Migration failed" });
+  }
+}
+
+module.exports = { handleWebhook, handleScheduler, handleMigration };
