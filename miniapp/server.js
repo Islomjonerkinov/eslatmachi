@@ -103,7 +103,14 @@ const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, "http://localhost");
     if (url.pathname === "/api/health")
-      sendJson(response, 200, { ok: true, miniApp: true, hostedBots: true, database: databaseEnabled });
+      sendJson(response, 200, {
+        ok: true,
+        miniApp: true,
+        hostedBots: true,
+        database: databaseEnabled,
+        webhookConfigured: Boolean(process.env.TELEGRAM_WEBHOOK_SECRET),
+        cronConfigured: Boolean(process.env.CRON_SECRET)
+      });
     else if (url.pathname === "/api/telegram/migrate")
       await handleMigration(request, response, { readJson, sendJson });
     else if (url.pathname === "/api/telegram/scheduler")
