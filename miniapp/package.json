@@ -6,9 +6,15 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "setup:webhooks": "node setup-webhooks.js",
+    "migrate": "node migrate-local.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "pg": "^8.23.1"
   }
 }

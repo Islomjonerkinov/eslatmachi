@@ -1,22 +1,11 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const os = require("node:os");
-const path = require("node:path");
-const { BotStore } = require("./store");
-const {
-  createReminder,
-  completeReminder,
-  snoozeReminder,
-  effectiveTime
-} = require("./reminders");
+const { createReminder, completeReminder, snoozeReminder, effectiveTime } = require("./reminders");
 const { Planner } = require("./planner");
 const { extractReminders } = require("./smart-import");
+const { withStore } = require("./store-manager");
 
-const DATA_DIRECTORY = process.env.BOT_DATA_DIR || (process.env.VERCEL
-  ? path.join(os.tmpdir(), "eslatmachi-miniapp")
-  : path.join(__dirname, "..", "data"));
-const DEFAULT_TIME_ZONE = process.env.DEFAULT_TIME_ZONE || "Asia/Tashkent";
 const planner = new Planner(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
 
 function authenticate(request) {
@@ -56,11 +45,6 @@ function authenticate(request) {
   return null;
 }
 
-function storeFor(language) {
-  const fileName = language === "en" ? "reminders-en.json" : "reminders.json";
-  return new BotStore(path.join(DATA_DIRECTORY, fileName), DEFAULT_TIME_ZONE);
-}
-
 function publicReminder(reminder) {
   return {
     id: reminder.id,
@@ -96,21 +80,26 @@ async function handleMiniAppApi(request, response, pathname, helpers) {
   }
 
   if (request.method === "GET" && pathname === "/api/miniapp/state") {
-    const user = storeFor(auth.language).getUser(auth.user.id);
-    const reminders = user.reminders.map(publicReminder).sort((left, right) => effectiveTime(left) - effectiveTime(right));
+    const result = await withStore(auth.language, (store) => {
+      const user = store.getUser(auth.user.id);
+      return {
+        timeZone: user.timeZone,
+        reminders: user.reminders.map(publicReminder).sort((left, right) => effectiveTime(left) - effectiveTime(right))
+      };
+    }, false);
     sendJson(response, 200, {
       language: "en",
-      timeZone: user.timeZone,
+      timeZone: result.timeZone,
       planSource: planner.enabled ? "gemini" : "local",
       smartImport: planner.enabled,
-      reminders
+      reminders: result.reminders
     });
     return;
   }
 
   if (request.method === "POST" && pathname === "/api/miniapp/import") {
     const body = await readJson(request, 20 * 1024 * 1024);
-    const timeZone = storeFor(auth.language).getUser(auth.user.id).timeZone;
+    const timeZone = await withStore(auth.language, (store) => store.getUser(auth.user.id).timeZone, false);
     let extracted;
     try {
       extracted = await extractReminders(body, timeZone, planner);
@@ -125,16 +114,20 @@ async function handleMiniAppApi(request, response, pathname, helpers) {
       reminder.source = "miniapp";
       created.push(reminder);
     }
-    const store = storeFor(auth.language);
-    const user = store.getUser(auth.user.id);
-    if (user.reminders.length + created.length > 500) {
+    const saved = await withStore(auth.language, (store) => {
+      const user = store.getUser(auth.user.id);
+      if (user.reminders.length + created.length > 500)
+        return false;
+      user.reminders.push(...created);
+      user.draft = null;
+      user.pendingAction = null;
+      store.save();
+      return true;
+    });
+    if (!saved) {
       sendJson(response, 400, { error: "Reminder limit reached" });
       return;
     }
-    user.reminders.push(...created);
-    user.draft = null;
-    user.pendingAction = null;
-    store.save();
     sendJson(response, 201, { reminders: created.map(publicReminder) });
     return;
   }
@@ -148,16 +141,20 @@ async function handleMiniAppApi(request, response, pathname, helpers) {
     const reminder = createReminder(fields);
     reminder.plan = await planner.createPlan(reminder, "en");
     reminder.source = "miniapp";
-    const store = storeFor(auth.language);
-    const user = store.getUser(auth.user.id);
-    if (user.reminders.length >= 500) {
+    const saved = await withStore(auth.language, (store) => {
+      const user = store.getUser(auth.user.id);
+      if (user.reminders.length >= 500)
+        return false;
+      user.reminders.push(reminder);
+      user.draft = null;
+      user.pendingAction = null;
+      store.save();
+      return true;
+    });
+    if (!saved) {
       sendJson(response, 400, { error: "Reminder limit reached" });
       return;
     }
-    user.reminders.push(reminder);
-    user.draft = null;
-    user.pendingAction = null;
-    store.save();
     sendJson(response, 201, { reminder: publicReminder(reminder) });
     return;
   }
@@ -169,25 +166,28 @@ async function handleMiniAppApi(request, response, pathname, helpers) {
   }
   const id = decodeURIComponent(match[1]);
   const action = match[2] || "";
-  const store = storeFor(auth.language);
-  const user = store.getUser(auth.user.id);
-  const reminder = user.reminders.find((item) => item.id === id);
-  if (!reminder) {
+  const result = await withStore(auth.language, (store) => {
+    const user = store.getUser(auth.user.id);
+    const reminder = user.reminders.find((item) => item.id === id);
+    if (!reminder)
+      return null;
+    if (request.method === "POST" && action === "complete") {
+      completeReminder(reminder, Date.now());
+    } else if (request.method === "POST" && action === "snooze") {
+      snoozeReminder(reminder, Date.now());
+    } else if (request.method === "DELETE" && !action) {
+      user.reminders = user.reminders.filter((item) => item.id !== id);
+    } else {
+      return null;
+    }
+    store.save();
+    return publicReminder(reminder);
+  });
+  if (!result) {
     sendJson(response, 404, { error: "Reminder not found" });
     return;
   }
-  if (request.method === "POST" && action === "complete") {
-    completeReminder(reminder, Date.now());
-  } else if (request.method === "POST" && action === "snooze") {
-    snoozeReminder(reminder, Date.now());
-  } else if (request.method === "DELETE" && !action) {
-    user.reminders = user.reminders.filter((item) => item.id !== id);
-  } else {
-    sendJson(response, 404, { error: "Not found" });
-    return;
-  }
-  store.save();
-  sendJson(response, 200, { reminder: publicReminder(reminder) });
+  sendJson(response, 200, { reminder: result });
 }
 
 module.exports = { handleMiniAppApi };
